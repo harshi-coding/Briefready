@@ -1,0 +1,21 @@
+{
+  "name": "briefready-backend",
+  "version": "1.0.0",
+  "description": "BriefReady Client Requirement Clarification Platform Backend",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@google/genai": "^1.52.0",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}
