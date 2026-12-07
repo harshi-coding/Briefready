@@ -22,7 +22,7 @@ const GENERIC_STARTER_WORDS = new Set([
   "timeline", "date", "client", "freelancer", "user", "customer", "customers",
   "people", "online", "digital", "custom", "basic", "simple", "modern", "clean",
   "nice", "fast", "quick", "quickly", "soon", "asap", "cheap", "flexible",
-  "deliverable", "feature", "features", "constraint", "constraints",
+  "deliverable", "feature", "features", "constraint", "constraints", "logo",
   "responsibility", "responsibilities", "project", "scope", "design", "bakery",
   "shop", "store", "small", "local", "business", "service", "services",
   "support", "contact", "about", "home", "landing", "booking", "checkout",

@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
+const DEFAULT_API_BASE = import.meta.env.DEV ? "http://localhost:5000" : "";
+const API_BASE = (import.meta.env.VITE_API_URL || DEFAULT_API_BASE).replace(/\/$/, "");
 
 async function requestJson(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -41,9 +42,17 @@ export function recalculateReadiness({ requestText, confirmedItems, unclearItems
   });
 }
 
-export function generateProposal({ confirmedItems, userAdditions, checklist, role, template = "formal_sow" }) {
+export function generateProposal({
+  confirmedItems,
+  userAdditions,
+  checklist,
+  vagueTerms = [],
+  questions = [],
+  role,
+  template = "formal_sow",
+}) {
   return requestJson("/api/proposal", {
     method: "POST",
-    body: JSON.stringify({ confirmedItems, userAdditions, checklist, role, template }),
+    body: JSON.stringify({ confirmedItems, userAdditions, checklist, vagueTerms, questions, role, template }),
   });
 }

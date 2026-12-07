@@ -43,6 +43,38 @@ function getRoleQuestionCopy(q, role) {
   };
 }
 
+function requiresTypedText(text) {
+  return Boolean(text && /(?:write[\s\S]*\bbelow\b|write your own answer)/i.test(text));
+}
+
+function parseOptionLabel(optionText) {
+  if (!optionText || typeof optionText !== "string") {
+    return { plainChoice: "", helpText: "" };
+  }
+  const details = [];
+  const plainChoice = optionText
+    .replace(/\s*\(([^)]*)\)/g, (_, inner) => {
+      const trimmedInner = inner.trim();
+      if (trimmedInner) details.push(trimmedInner);
+      return "";
+    })
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return {
+    plainChoice: plainChoice || optionText.trim(),
+    helpText: details.join(" · "),
+  };
+}
+
+function isLocallyVagueAnswer(trimmed) {
+  if (!trimmed) return true;
+  if (/\b(?:i\s+don'?t\s+know|i\s+do\s+not\s+know|don'?t\s+know|dont\s+know|not\s+sure|no\s+idea|idk|unsure|maybe|tbd|soon|asap|later|whatever)\b/i.test(trimmed)) {
+    return true;
+  }
+  const words = trimmed.split(/\s+/).filter((w) => w.replace(/[^a-z0-9]/g, "").length > 1);
+  return words.length < 3 && !/\d/.test(trimmed);
+}
+
 export default function ClarifyScreen({
   questions = [],
   answersByQuestionId = {},
@@ -82,7 +114,11 @@ export default function ClarifyScreen({
   const savedAnswer = answersByQuestionId[activeQ.id];
   const currentMode =
     selectedMode[activeQ.id] ||
-    (savedAnswer?.isCustom ? "custom" : savedAnswer?.optionIndex !== undefined ? `option:${savedAnswer.optionIndex}` : "");
+    (savedAnswer?.optionIndex !== undefined
+      ? `option:${savedAnswer.optionIndex}`
+      : savedAnswer?.isCustom
+      ? "custom"
+      : "");
   const customText = customDrafts[activeQ.id] ?? (savedAnswer?.isCustom ? savedAnswer.answer : "");
   const qFollowUp = followUpState[activeQ.id] || { count: 0, prompt: null, checking: false };
   const badge = formatRiskBadge(activeQ.riskTier);
@@ -90,8 +126,18 @@ export default function ClarifyScreen({
   const handleSelectOption = (opt, optIdx) => {
     setSelectedMode((prev) => ({ ...prev, [activeQ.id]: `option:${optIdx}` }));
     setFollowUpState((prev) => ({ ...prev, [activeQ.id]: { count: 0, prompt: null, checking: false } }));
+
+    if (requiresTypedText(opt)) {
+      // Never save option placeholder text; keep To be confirmed until user types and saves
+      if (!savedAnswer?.isCustom || savedAnswer?.optionIndex !== optIdx) {
+        onSaveAnswer(activeQ, null);
+      }
+      return;
+    }
+
+    const { plainChoice } = parseOptionLabel(opt);
     onSaveAnswer(activeQ, {
-      answer: opt,
+      answer: plainChoice,
       isCustom: false,
       optionIndex: optIdx,
       status: role === "freelancer" ? "needs client confirmation" : "client clarification",
@@ -99,9 +145,16 @@ export default function ClarifyScreen({
     });
   };
 
-  const handleSaveCustomAnswer = async () => {
+  const handleSelectCustomMode = () => {
+    setSelectedMode((prev) => ({ ...prev, [activeQ.id]: "custom" }));
+    if (savedAnswer && !savedAnswer.isCustom) {
+      onSaveAnswer(activeQ, null);
+    }
+  };
+
+  const handleSaveCustomAnswer = async (optionIdx = undefined) => {
     const trimmed = customText.trim();
-    if (!trimmed) return;
+    if (!trimmed || requiresTypedText(trimmed)) return;
 
     setFollowUpState((prev) => ({
       ...prev,
@@ -128,7 +181,12 @@ export default function ClarifyScreen({
         return;
       }
 
-      const finalStatus = res.resolved === false ? "To be confirmed" : role === "freelancer" ? "needs client confirmation" : "client clarification";
+      const finalStatus =
+        res.resolved === false
+          ? "To be confirmed"
+          : role === "freelancer"
+          ? "needs client confirmation"
+          : "client clarification";
       setFollowUpState((prev) => ({
         ...prev,
         [activeQ.id]: { count: qFollowUp.count, prompt: null, checking: false },
@@ -136,19 +194,37 @@ export default function ClarifyScreen({
       onSaveAnswer(activeQ, {
         answer: trimmed,
         isCustom: true,
+        ...(optionIdx !== undefined ? { optionIndex: optionIdx } : {}),
         status: finalStatus,
         isVague: res.resolved === false,
       });
     } catch {
+      const vagueFallback = isLocallyVagueAnswer(trimmed);
+      if (vagueFallback && qFollowUp.count === 0) {
+        setFollowUpState((prev) => ({
+          ...prev,
+          [activeQ.id]: {
+            count: 1,
+            prompt: "That note is still a bit vague. Could you share a concrete date, number, or specific rule?",
+            checking: false,
+          },
+        }));
+        return;
+      }
       onSaveAnswer(activeQ, {
         answer: trimmed,
         isCustom: true,
-        status: role === "freelancer" ? "needs client confirmation" : "client clarification",
-        isVague: false,
+        ...(optionIdx !== undefined ? { optionIndex: optionIdx } : {}),
+        status: vagueFallback
+          ? "To be confirmed"
+          : role === "freelancer"
+          ? "needs client confirmation"
+          : "client clarification",
+        isVague: vagueFallback,
       });
       setFollowUpState((prev) => ({
         ...prev,
-        [activeQ.id]: { ...qFollowUp, checking: false },
+        [activeQ.id]: { ...qFollowUp, prompt: null, checking: false },
       }));
     }
   };
@@ -166,6 +242,62 @@ export default function ClarifyScreen({
     await navigator.clipboard.writeText(text);
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 2200);
+  };
+
+  const renderTypedAnswerBox = (optionIdx = undefined) => {
+    const trimmedDraft = customText.trim();
+    const isPlaceholderDraft = requiresTypedText(trimmedDraft);
+    const saveDisabled = !trimmedDraft || isPlaceholderDraft || qFollowUp.checking;
+
+    return (
+      <div className="mt-3 space-y-2.5 pl-7">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={customText}
+            onChange={(e) =>
+              setCustomDrafts((prev) => ({ ...prev, [activeQ.id]: e.target.value }))
+            }
+            placeholder="Type a specific, concrete answer..."
+            className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+          <button
+            type="button"
+            disabled={saveDisabled}
+            onClick={() => handleSaveCustomAnswer(optionIdx)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300 cursor-pointer"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            {qFollowUp.checking ? "Checking..." : "Save answer"}
+          </button>
+        </div>
+
+        {!trimmedDraft && (
+          <p className="text-xs text-slate-500">
+            Please type an answer above before saving (stays “To be confirmed” until saved).
+          </p>
+        )}
+
+        {qFollowUp.prompt && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-amber-200 bg-[#FEF3C7] p-3 text-xs text-[#92400E]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Quick follow-up (1 round max):</p>
+              <p className="mt-0.5">{qFollowUp.prompt}</p>
+            </div>
+          </div>
+        )}
+
+        {savedAnswer?.isCustom && savedAnswer?.status === "To be confirmed" && !qFollowUp.prompt && (
+          <p className="text-xs font-semibold text-[#92400E]">
+            Saved as “To be confirmed” (answer remained open-ended after follow-up).
+          </p>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -188,24 +320,36 @@ export default function ClarifyScreen({
         <div role="radiogroup" aria-label={activeQ.question} className="mt-5 space-y-2.5">
           {(activeQ.options || []).map((opt, idx) => {
             const isSelected = currentMode === `option:${idx}`;
+            const needsInput = requiresTypedText(opt);
+            const { plainChoice, helpText } = parseOptionLabel(opt);
             return (
-              <label
+              <div
                 key={idx}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-sm transition-all ${
+                className={`rounded-xl border p-3.5 text-sm transition-all ${
                   isSelected
                     ? "border-[#2563EB] bg-blue-50/50 text-slate-900 ring-1 ring-[#2563EB]"
                     : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                <input
-                  type="radio"
-                  name={`q-${activeQ.id}`}
-                  checked={isSelected}
-                  onChange={() => handleSelectOption(opt, idx)}
-                  className="h-4 w-4 accent-[#2563EB]"
-                />
-                <span className="font-medium">{opt}</span>
-              </label>
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="radio"
+                    name={`q-${activeQ.id}`}
+                    checked={isSelected}
+                    onChange={() => handleSelectOption(opt, idx)}
+                    className="mt-0.5 h-4 w-4 accent-[#2563EB]"
+                  />
+                  <span>
+                    <span className="font-medium">{plainChoice}</span>
+                    {helpText && (
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                        {helpText}
+                      </span>
+                    )}
+                  </span>
+                </label>
+                {isSelected && needsInput && renderTypedAnswerBox(idx)}
+              </div>
             );
           })}
 
@@ -222,55 +366,13 @@ export default function ClarifyScreen({
                 type="radio"
                 name={`q-${activeQ.id}`}
                 checked={currentMode === "custom"}
-                onChange={() => setSelectedMode((prev) => ({ ...prev, [activeQ.id]: "custom" }))}
+                onChange={handleSelectCustomMode}
                 className="h-4 w-4 accent-[#2563EB]"
               />
               <span>Write your own answer</span>
             </label>
 
-            {currentMode === "custom" && (
-              <div className="mt-3 space-y-2.5 pl-7">
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    value={customText}
-                    onChange={(e) =>
-                      setCustomDrafts((prev) => ({ ...prev, [activeQ.id]: e.target.value }))
-                    }
-                    placeholder="Type a specific, concrete answer..."
-                    className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-100"
-                  />
-                  <button
-                    type="button"
-                    disabled={!customText.trim() || qFollowUp.checking}
-                    onClick={handleSaveCustomAnswer}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300 cursor-pointer"
-                  >
-                    <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    {qFollowUp.checking ? "Checking..." : "Save answer"}
-                  </button>
-                </div>
-
-                {qFollowUp.prompt && (
-                  <div
-                    role="status"
-                    className="flex items-start gap-2 rounded-lg border border-amber-200 bg-[#FEF3C7] p-3 text-xs text-[#92400E]"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="font-semibold">Quick follow-up (1 round max):</p>
-                      <p className="mt-0.5">{qFollowUp.prompt}</p>
-                    </div>
-                  </div>
-                )}
-
-                {savedAnswer?.isCustom && savedAnswer?.status === "To be confirmed" && !qFollowUp.prompt && (
-                  <p className="text-xs font-semibold text-[#92400E]">
-                    Saved as “To be confirmed” (answer remained open-ended after follow-up).
-                  </p>
-                )}
-              </div>
-            )}
+            {currentMode === "custom" && renderTypedAnswerBox(undefined)}
           </div>
         </div>
 
@@ -316,7 +418,8 @@ export default function ClarifyScreen({
           {questions.map((q, idx) => {
             const qBadge = formatRiskBadge(q.riskTier);
             const isActive = idx === safeIndex;
-            const answered = Boolean(answersByQuestionId[q.id]);
+            const savedForQ = answersByQuestionId[q.id];
+            const answered = Boolean(savedForQ && !savedForQ.isVague && savedForQ.status !== "To be confirmed");
             return (
               <button
                 key={q.id}

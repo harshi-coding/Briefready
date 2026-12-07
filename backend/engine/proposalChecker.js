@@ -19,7 +19,7 @@ const PROMISE_PATTERNS = [
 
 const CURRENCY_REGEX = /(?:[$€£¥₹]\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|CAD|AUD)\b)/gi;
 
-const DATE_REGEX = /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|in\s+\d+\s+(?:day|days|week|weeks|month|months)|within\s+\d+\s+(?:day|days|week|weeks|month|months))\b/gi;
+const DATE_REGEX = /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s+\d{4})?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|in\s+\d+\s+(?:day|days|week|weeks|month|months)|within\s+\d+\s+(?:day|days|week|weeks|month|months))\b/gi;
 
 const NUMBER_WITH_UNIT_REGEX = /\b\d+(?:\.\d+)?\s*(?:page|pages|screen|screens|revision|revisions|round|rounds|day|days|week|weeks|month|months|hour|hours|feature|features|item|items)\b/gi;
 
@@ -38,8 +38,11 @@ const ALLOWED_PROPOSAL_BOILERPLATE = new Set([
   "needs", "not", "in", "from", "for", "of", "with", "and", "the", "your", "our", "by",
   "on", "at", "as", "or", "an", "into", "about", "during", "including", "without", "phase",
   "work", "agreement", "subject", "objective", "blockers", "action", "executive", "brief",
-  "additions", "quoted", "my",
+  "additions", "quoted", "my", "prepared", "date", "points", "confirm", "start",
+  "provide", "objective", "open", "subject", "what", "asked", "next", "steps",
 ]);
+
+const EXEMPT_PLACEHOLDER_REGEX = /\[(?:client name|your name|date)\]/gi;
 
 /**
  * Checks a proposal line-by-line / sentence-by-sentence against confirmed items and
@@ -97,7 +100,7 @@ export function checkAndCleanProposal({
     }
 
     // Preserve markdown headings or clear structural headers (without numbers/dates unless allowed)
-    const isPendingLine = /pending\s+client\s+confirmation|to\s+be\s+confirmed|needs\s+client\s+confirmation/i.test(trimmed);
+    const isPendingLine = /pending\s+client\s+confirmation|to\s+be\s+confirmed|needs\s+client\s+confirmation|\bwe\s+suggest\b|\bcould\s+you\s+confirm\b|\bmy\s+note:/i.test(trimmed);
     const lineAllowedCorpus = isPendingLine
       ? `${allowedConfirmedText} ${pendingAdditionsCorpus}`
       : allowedConfirmedText;
@@ -110,9 +113,10 @@ export function checkAndCleanProposal({
       const sTrimmed = sentence.trim();
       if (!sTrimmed) continue;
 
-      // Ignore pure list index prefixes like "1." or "2." when checking standalone numbers
+      // Ignore leading numbers at the start of section headings or numbered question lines ("1. ", "2) ")
       const contentWithoutListPrefix = sTrimmed.replace(/^(?:[-*]|\d+[.)])\s+/, "");
-      const issues = findUnsupportedClaimsInSentence(contentWithoutListPrefix, lineAllowedCorpus);
+      const contentToCheck = contentWithoutListPrefix.replace(EXEMPT_PLACEHOLDER_REGEX, " ");
+      const issues = findUnsupportedClaimsInSentence(contentToCheck, lineAllowedCorpus);
 
       if (issues.length > 0) {
         for (const issue of issues) {

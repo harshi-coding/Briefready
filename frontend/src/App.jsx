@@ -160,14 +160,21 @@ export default function App() {
   };
 
   const handleSaveAnswer = (questionObj, payload) => {
-    setAnswersByQuestionId((prev) => ({
-      ...prev,
-      [questionObj.id]: {
-        ...payload,
-        decisionId: questionObj.decisionId,
-        topic: questionObj.topic || questionObj.question,
-      },
-    }));
+    setAnswersByQuestionId((prev) => {
+      if (!payload) {
+        const next = { ...prev };
+        delete next[questionObj.id];
+        return next;
+      }
+      return {
+        ...prev,
+        [questionObj.id]: {
+          ...payload,
+          decisionId: questionObj.decisionId,
+          topic: questionObj.topic || questionObj.question,
+        },
+      };
+    });
   };
 
   const handleUpdateBrief = async () => {
@@ -210,6 +217,8 @@ export default function App() {
         confirmedItems: effectiveConfirmed,
         userAdditions,
         checklist: analysis.mandatoryChecklist,
+        vagueTerms: analysis.vagueTerms || [],
+        questions: analysis.questions || [],
         role: targetRole,
         template: targetTemplate,
       });
@@ -267,6 +276,8 @@ export default function App() {
             onResolveNeedsReview={handleResolveNeedsReview}
             onProceedToClarify={() => setCurrentStep(3)}
             onSkipToBrief={handleUpdateBrief}
+            onRetryWithAi={handleAnalyze}
+            isRetrying={isAnalyzing}
           />
         )}
 
@@ -312,6 +323,11 @@ export default function App() {
             error={proposalError}
             role={role}
             isBasicMode={analysis.isBasicMode}
+            confirmedItems={analysis.confirmed.map((c) => ({
+              ...c,
+              summary: briefEdits[c.id] || c.summary,
+            }))}
+            userAdditions={userAdditions}
           />
         )}
       </main>

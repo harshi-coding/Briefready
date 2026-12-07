@@ -37,7 +37,11 @@ export default function BriefScreen({
     mandatoryChecklist = [],
     vagueTerms = [],
     readinessScore = 0,
+    scoreBreakdown = {},
   } = analysis;
+
+  const confirmedScore = scoreBreakdown.confirmedScore ?? readinessScore;
+  const awaitingConfirmationScore = scoreBreakdown.awaitingConfirmationScore ?? 0;
 
   const isFreelancer = role === "freelancer";
 
@@ -144,10 +148,12 @@ export default function BriefScreen({
               : "Review your verified details and added clarifications before generating the summary."}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-slate-500">Readiness score</span>
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-[#2563EB] ring-1 ring-blue-200">
-            {readinessScore}%
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#2563EB] ring-1 ring-blue-200">
+            Confirmed by client: {confirmedScore}%
+          </span>
+          <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E]">
+            Answered, awaiting client confirmation: {awaitingConfirmationScore}%
           </span>
         </div>
       </div>

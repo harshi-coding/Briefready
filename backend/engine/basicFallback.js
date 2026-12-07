@@ -30,7 +30,7 @@ export function runBasicFallbackAnalysis(requestText, role = "freelancer") {
   // 1. Deliverables extraction (regex with exact quote slicing)
   const deliverablePatterns = [
     /(?:i\s+run\s+a\s+[^.!?\n]*?and\s+need\s+a\s+[^.!?\n]+)/i,
-    /(?:need|want|looking\s+for|build|create)\s+(?:a|an)\s+(?:new\s+)?([a-z0-9\s-]{2,40}?(?:website|web\s+app|mobile\s+app|app|store|shop|portal|landing\s+page|dashboard|platform))/i,
+    /(?:need|want|looking\s+for|build|create)\s+(?:a|an)\s+(?:new\s+)?([a-z0-9\s-]{2,40}?(?:website|web\s+app|mobile\s+app|app|store|shop|portal|landing\s+page|dashboard|platform|logo|brand(?:ing)?|brochure|flyer|poster))/i,
   ];
   for (const pat of deliverablePatterns) {
     const m = requestText.match(pat);
@@ -99,13 +99,23 @@ export function runBasicFallbackAnalysis(requestText, role = "freelancer") {
     });
   }
 
-  const dateMatch = requestText.match(/\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}-\d{2}-\d{2})\b/i);
+  const dateMatch = requestText.match(/\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:,?\s+\d{4})?|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{4}-\d{2}-\d{2})\b/i);
   if (dateMatch) {
     rawConfirmed.push({
       id: "conf-date-1",
       category: "dates",
       summary: `Target date: ${dateMatch[0]}`,
       quote: dateMatch[0],
+    });
+  }
+
+  const budgetMatch = requestText.match(/(?:[$€£¥₹]\s?\d[\d,]*(?:\.\d{1,2})?|\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|CAD|AUD)\b)/i);
+  if (budgetMatch) {
+    rawConfirmed.push({
+      id: "conf-budget-1",
+      category: "constraints",
+      summary: `Budget: ${budgetMatch[0]}`,
+      quote: budgetMatch[0],
     });
   }
 
@@ -371,4 +381,23 @@ export function buildQuestions({ missing, conflicts, vagueTerms, requestText, ro
   }
 
   return questions;
+}
+
+export function stripOptionParentheticals(optionText) {
+  if (!optionText || typeof optionText !== "string") {
+    return { plainChoice: "", helpText: "" };
+  }
+  const details = [];
+  const plainChoice = optionText
+    .replace(/\s*\(([^)]*)\)/g, (_, inner) => {
+      const trimmedInner = inner.trim();
+      if (trimmedInner) details.push(trimmedInner);
+      return "";
+    })
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return {
+    plainChoice: plainChoice || optionText.trim(),
+    helpText: details.join(" · "),
+  };
 }

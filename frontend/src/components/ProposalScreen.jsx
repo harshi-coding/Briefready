@@ -42,9 +42,12 @@ export default function ProposalScreen({
   error,
   role,
   isBasicMode,
+  confirmedItems = [],
+  userAdditions = [],
 }) {
   const [hasReviewed, setHasReviewed] = useState(false);
   const [showBlocked, setShowBlocked] = useState(false);
+  const [showSourceCheck, setShowSourceCheck] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
 
   // Require explicit re-confirmation whenever template or generated proposal changes
@@ -53,6 +56,9 @@ export default function ProposalScreen({
   }, [selectedTemplate, proposalData]);
 
   const flaggedItems = proposalData?.flaggedItems || [];
+  const validSuggestions = (userAdditions || []).filter(
+    (u) => u && u.answer && !u.isVague && u.status !== "To be confirmed"
+  );
 
   const handleCopyProposal = async () => {
     if (!hasReviewed) return;
@@ -200,6 +206,59 @@ export default function ProposalScreen({
         <p className="mt-3 text-xs font-medium text-slate-500">
           Known limits: AI can make mistakes—please review before sending. BriefReady never auto-sends messages.
         </p>
+
+        {/* Collapsible Source Check Panel (excluded from copied proposal text) */}
+        <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs text-slate-700">
+          <button
+            type="button"
+            aria-expanded={showSourceCheck}
+            onClick={() => setShowSourceCheck((s) => !s)}
+            className="flex w-full items-center justify-between font-semibold text-slate-800 cursor-pointer"
+          >
+            <span>Source check (for you, not copied)</span>
+            {showSourceCheck ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+
+          {showSourceCheck && (
+            <div className="mt-3 space-y-3 border-t border-[#E2E8F0] pt-3">
+              <div>
+                <p className="font-semibold text-slate-800">Confirmed items &amp; client quotes</p>
+                {confirmedItems.length === 0 ? (
+                  <p className="mt-1 text-slate-500">No confirmed items.</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1.5">
+                    {confirmedItems.map((item, idx) => (
+                      <li key={item.id || idx} className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
+                        <div className="font-medium text-slate-900">{item.summary}</div>
+                        <div className="mt-0.5 text-slate-600">Quote: “{item.quote}”</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div>
+                <p className="font-semibold text-slate-800">User suggestions</p>
+                {validSuggestions.length === 0 ? (
+                  <p className="mt-1 text-slate-500">No user suggestions added.</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1.5">
+                    {validSuggestions.map((add, idx) => (
+                      <li key={add.id || idx} className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
+                        <div className="font-medium text-slate-900">
+                          {add.topic}: {add.answer}
+                        </div>
+                        <div className="mt-0.5 font-semibold text-[#92400E]">
+                          Added by you, needs client confirmation
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Second confirmation checkbox + Copy proposal */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">

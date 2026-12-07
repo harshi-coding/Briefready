@@ -38,31 +38,45 @@ export function calculateReadinessScore({
   // - Responsibilities / client-supplied assets confirmed: 10 pts
   // - 5 mandatory decisions: 13 pts each (65 pts total)
   // Note: Unresolved conflicts cap or deduct clarity if unresolved.
-  let score = 0;
-  const hasDeliverable = confirmedItems.some((i) => i.category === "deliverables");
-  const hasFeatures = confirmedItems.some((i) => i.category === "features");
-  const hasResponsibility = confirmedItems.some((i) => i.category === "responsibilities");
+  let confirmedScore = 0;
+  const isVerifiedClientQuote = (i) =>
+    Boolean(i && typeof i.quote === "string" && i.quote.trim().length > 0 && i.verified !== false);
 
-  if (hasDeliverable) score += 15;
-  if (hasFeatures) score += 10;
-  if (hasResponsibility) score += 10;
+  const hasDeliverable = confirmedItems.some((i) => i.category === "deliverables" && isVerifiedClientQuote(i));
+  const hasFeatures = confirmedItems.some((i) => i.category === "features" && isVerifiedClientQuote(i));
+  const hasResponsibility = confirmedItems.some((i) => i.category === "responsibilities" && isVerifiedClientQuote(i));
+
+  if (hasDeliverable) confirmedScore += 15;
+  if (hasFeatures) confirmedScore += 10;
+  if (hasResponsibility) confirmedScore += 10;
 
   const resolvedUserKeys = new Set(
     (userAdditions || [])
-      .filter((a) => a && a.answer && !a.isVague)
+      .filter((a) => {
+        const ans = typeof a?.answer === "string" ? a.answer.trim() : "";
+        const isPlaceholder = /(?:write[\s\S]*\bbelow\b|write your own answer)/i.test(ans);
+        return a && ans && !a.isVague && a.status !== "To be confirmed" && !isPlaceholder;
+      })
       .map((a) => a.decisionId || a.questionId)
   );
 
+  let awaitingConfirmationScore = 0;
   let resolvedMandatory = 0;
   for (const check of mandatoryChecklist) {
-    if (check.status === "Confirmed" || check.resolvedBy === "user_addition" || resolvedUserKeys.has(check.id)) {
-      score += 13;
+    const isClientConfirmed = check.status === "Confirmed" && check.resolvedBy !== "user_addition";
+    if (isClientConfirmed) {
+      confirmedScore += 13;
+      resolvedMandatory++;
+    } else if (check.resolvedBy === "user_addition" || resolvedUserKeys.has(check.id)) {
+      awaitingConfirmationScore += 13;
       resolvedMandatory++;
     }
   }
 
   // Clamp 0..100
-  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  const clampedConfirmed = Math.max(0, Math.min(100, Math.round(confirmedScore)));
+  const clampedAwaiting = Math.max(0, Math.min(100, Math.round(awaitingConfirmationScore)));
+  const clamped = Math.max(0, Math.min(100, Math.round(confirmedScore + awaitingConfirmationScore)));
 
   const totalKeyDecisions = 3 + (mandatoryChecklist.length || 5);
   const resolvedKeyDecisions =
@@ -78,6 +92,8 @@ export function calculateReadinessScore({
       totalKeyDecisions,
       unresolvedConflicts: conflicts.length,
       vagueTermCount: unclearItems.length,
+      confirmedScore: clampedConfirmed,
+      awaitingConfirmationScore: clampedAwaiting,
     },
   };
 }

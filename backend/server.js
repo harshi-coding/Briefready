@@ -8,6 +8,7 @@ import { checkAndCleanProposal } from "./engine/proposalChecker.js";
 import { runBasicFallbackAnalysis } from "./engine/basicFallback.js";
 import {
   isLlmConfigured,
+  extractHttpStatus,
   analyzeRequestWithGemini,
   retryFailedQuotesWithGemini,
   generateFollowupQuestion,
@@ -23,6 +24,11 @@ const VAGUE_ANSWER_WORDS = new Set([
   "nice", "clean", "flexible", "maybe", "tbd", "later", "whatever",
   "normal", "standard", "good", "fine", "idk", "unsure"
 ]);
+
+const VAGUE_ANSWER_PHRASE_REGEX =
+  /\b(?:i\s+don'?t\s+know|i\s+do\s+not\s+know|don'?t\s+know|dont\s+know|not\s+sure|no\s+idea|can'?t\s+say|hard\s+to\s+say|to\s+be\s+confirmed|to\s+be\s+decided)\b/i;
+
+const PLACEHOLDER_OPTION_REGEX = /(?:write[\s\S]*\bbelow\b|write your own answer)/i;
 
 const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
   .split(",")
@@ -200,9 +206,9 @@ app.post("/api/analyze", rateLimit, async (req, res) => {
         isBasicMode: false,
       });
     } catch (llmError) {
-      console.warn("Gemini analysis failed, falling back to Basic Mode:", llmError.message);
-      const basicResult = runBasicFallbackAnalysis(requestText, normalizedRole);
-      return res.json(basicResult);
+      const status = llmError?.httpStatus ?? extractHttpStatus(llmError);
+      console.warn(`Gemini analysis failed (status: ${status ?? "unknown"}), falling back to Basic Mode.`);
+      return res.json(buildAnalyzeFallbackResponse(requestText, normalizedRole, llmError));
     }
   } catch (err) {
     console.error("Analyze error:", err);
@@ -219,6 +225,16 @@ app.post("/api/clarify/followup", rateLimit, async (req, res) => {
     const { question = "", userAnswer = "", followUpCount = 0, role = "freelancer" } = req.body || {};
     const trimmed = typeof userAnswer === "string" ? userAnswer.trim() : "";
 
+    if (PLACEHOLDER_OPTION_REGEX.test(trimmed)) {
+      return res.json({
+        resolved: false,
+        needsFollowUp: false,
+        status: "To be confirmed",
+        followUpQuestion: null,
+        isVague: true,
+      });
+    }
+
     const meaningfulWords = trimmed
       .toLowerCase()
       .split(/\s+/)
@@ -227,8 +243,9 @@ app.post("/api/clarify/followup", rateLimit, async (req, res) => {
     const containsVagueWord = meaningfulWords.some((w) =>
       VAGUE_ANSWER_WORDS.has(w.replace(/[^a-z0-9]/g, ""))
     );
+    const containsVaguePhrase = VAGUE_ANSWER_PHRASE_REGEX.test(trimmed);
     const isTooShort = meaningfulWords.length < 3 && !/\d/.test(trimmed);
-    const isVague = !trimmed || containsVagueWord || isTooShort;
+    const isVague = !trimmed || containsVagueWord || containsVaguePhrase || isTooShort;
 
     if (!isVague) {
       return res.json({
@@ -313,6 +330,8 @@ app.post("/api/proposal", rateLimit, async (req, res) => {
       confirmedItems = [],
       userAdditions = [],
       checklist = [],
+      vagueTerms = [],
+      questions = [],
       role = "freelancer",
       template = "formal_sow",
     } = req.body || {};
@@ -322,6 +341,8 @@ app.post("/api/proposal", rateLimit, async (req, res) => {
       confirmedItems,
       userAdditions,
       checklist,
+      vagueTerms,
+      questions,
       role: normalizedRole,
       template,
     });
@@ -345,10 +366,21 @@ app.post("/api/proposal", rateLimit, async (req, res) => {
   }
 });
 
-// Only start listening if not imported by tests
-if (process.env.NODE_ENV !== "test") {
+export function buildAnalyzeFallbackResponse(requestText, role, llmError) {
+  const status = llmError?.httpStatus ?? extractHttpStatus(llmError);
+  const aiBusy = Boolean(llmError?.aiBusy || status === 503 || status === 429);
+  const basicResult = runBasicFallbackAnalysis(requestText, role);
+  if (aiBusy) {
+    basicResult.meta = { ...(basicResult.meta || {}), aiBusy: true };
+  }
+  return basicResult;
+}
+
+// Only start listening when run directly (not when imported by tests or Vercel serverless)
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   app.listen(PORT, () => {
-    console.log(`BriefReady backend running on http://localhost:${PORT} (LLM configured: ${isLlmConfigured()})`);
+    const llmReady = isLlmConfigured();
+    console.log(`BriefReady backend running on http://localhost:${PORT} (LLM configured: ${llmReady})`);
   });
 }
 

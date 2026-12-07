@@ -23,7 +23,7 @@ export default function PasteScreen({
       <div className="space-y-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#2563EB] ring-1 ring-blue-200">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          Zero invented facts · Code-verified quotes
+          Every quote is code-verified
         </span>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
           Turn messy client requests into verified briefs
@@ -86,7 +86,7 @@ export default function PasteScreen({
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-end">
+        <div className="mt-5 flex flex-col items-end gap-2">
           <button
             type="button"
             disabled={isEmpty || overLimit || isLoading}
@@ -105,6 +105,11 @@ export default function PasteScreen({
               </>
             )}
           </button>
+          {isLoading && (
+            <p role="status" className="text-xs text-slate-500">
+              Waking up the server, this can take up to a minute.
+            </p>
+          )}
         </div>
       </section>
 

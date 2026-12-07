@@ -70,6 +70,8 @@ export default function ReviewScreen({
   onResolveNeedsReview,
   onProceedToClarify,
   onSkipToBrief,
+  onRetryWithAi,
+  isRetrying = false,
 }) {
   const [activeTarget, setActiveTarget] = useState(null);
   const activeRef = useRef(null);
@@ -81,8 +83,15 @@ export default function ReviewScreen({
     missing = [],
     conflicts = [],
     readinessScore = 0,
+    scoreBreakdown = {},
     isBasicMode = false,
+    meta = {},
   } = analysis;
+
+  const aiBusy = Boolean(meta?.aiBusy);
+
+  const confirmedScore = scoreBreakdown.confirmedScore ?? readinessScore;
+  const awaitingConfirmationScore = scoreBreakdown.awaitingConfirmationScore ?? 0;
 
   const segments = useMemo(
     () => buildTextSegments(requestText, confirmed, vagueTerms, activeTarget),
@@ -109,9 +118,27 @@ export default function ReviewScreen({
           className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-[#FEF3C7] px-4 py-3 text-xs font-medium text-[#92400E]"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div>
-            <span className="font-bold">Basic Mode (Rule-Based):</span> Gemini API is not configured
-            or unavailable, so BriefReady ran deterministic rule-based extraction and verification.
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+            {aiBusy ? (
+              <>
+                <span>The AI is busy right now, so these are Basic Mode results.</span>
+                {onRetryWithAi && (
+                  <button
+                    type="button"
+                    disabled={isRetrying}
+                    onClick={onRetryWithAi}
+                    className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#92400E] hover:bg-amber-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {isRetrying ? "Retrying..." : "Retry with AI"}
+                  </button>
+                )}
+              </>
+            ) : (
+              <div>
+                <span className="font-bold">Basic Mode (Rule-Based):</span> Gemini API is not configured
+                or unavailable, so BriefReady ran deterministic rule-based extraction and verification.
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -123,11 +150,11 @@ export default function ReviewScreen({
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Readiness score
             </span>
-            <span className="text-2xl font-bold text-[#2563EB]">{readinessScore}%</span>
+            <span className="text-2xl font-bold text-[#2563EB]">{confirmedScore}%</span>
           </div>
           <div
             role="progressbar"
-            aria-valuenow={readinessScore}
+            aria-valuenow={confirmedScore}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Readiness score"
@@ -135,10 +162,18 @@ export default function ReviewScreen({
           >
             <div
               className="h-full rounded-full bg-[#2563EB] transition-all duration-300"
-              style={{ width: `${readinessScore}%` }}
+              style={{ width: `${confirmedScore}%` }}
             />
           </div>
-          <p className="mt-2 text-xs text-slate-500">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+            <span className="font-semibold text-slate-700">
+              Confirmed by client: {confirmedScore}%
+            </span>
+            <span className="font-semibold text-slate-600">
+              Answered, awaiting client confirmation: {awaitingConfirmationScore}%
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
             Calculated by code (informational only)
           </p>
         </div>
