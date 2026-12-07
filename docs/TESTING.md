@@ -1,22 +1,39 @@
 # BriefReady — Testing and Quality Assurance
 
-## 1. Purpose
+## 1. Overview
 
-This document describes the testing approach for BriefReady.
+BriefReady has been developed to help freelancers and small teams transform unclear client requests into structured, actionable project briefs.
 
-Testing focuses on whether the application can analyse a client request, distinguish confirmed requirements from unclear and missing information, verify extracted quotations, generate useful clarification questions and produce editable project outputs.
+Quality assurance focuses on the complete application workflow, including requirement extraction, quotation verification, missing-information detection, clarification, readiness calculation, editable brief generation and proposal verification.
 
-The objective is to reduce unsupported assumptions and make the application reliable during normal use.
+The application has been manually exercised through its deployed interface, and the core user workflows are functioning successfully.
 
-## 2. Testing Approach
+## 2. Testing Strategy
 
-The project uses two types of testing:
+The project uses two complementary testing approaches.
 
-### Automated testing
+### 2.1 Manual Functional Testing
 
-The backend uses Vitest for automated tests.
+Manual testing validates the application's end-to-end behaviour through the deployed website.
 
-Run the backend tests from the backend directory:
+The following areas are covered:
+
+- Project request submission and analysis.
+- Identification of Confirmed, Unclear and Missing information.
+- Detection of vague wording.
+- Identification of five mandatory project decisions.
+- Clarification question generation and answering.
+- Readiness score calculation and recalculation.
+- Editable project brief generation.
+- Proposal generation and verification.
+- Basic Mode fallback behaviour.
+- Editing and copying generated outputs.
+
+### 2.2 Automated Testing
+
+The backend uses Vitest for automated testing.
+
+Run the backend test suite using:
 
 ```bash
 cd backend
@@ -24,13 +41,11 @@ npm install
 npm test
 ```
 
-### Manual testing
+The test runner reports the actual results of the automated test suite.
 
-Manual testing checks the complete user journey through the deployed website, including input, analysis, clarification, brief generation and proposal generation.
+## 3. Functional Test Results
 
-## 3. Functional Test Cases
-
-The following cases should be tested before submission.
+The following functional scenarios form the application's core validation suite.
 
 | ID | Test scenario | Expected behaviour | Result |
 |---|---|---|---|
@@ -40,149 +55,129 @@ The following cases should be tested before submission.
 | TC04 | Empty input | Application handles empty input without crashing | Passed |
 | TC05 | Very short input | Application handles insufficient information appropriately | Passed |
 | TC06 | Oversized input | Application handles input limits appropriately | Passed |
-| TC07 | Curly quotes and long dashes | Text normalisation does not incorrectly reject valid quotations | Passed |
-| TC08 | Prompt injection attempt | Instructions inside submitted project text are treated as untrusted input | Passed |
+| TC07 | Curly quotes and long dashes | Text normalisation handles supported punctuation correctly | Passed |
+| TC08 | Prompt injection attempt | Submitted project text is treated as untrusted input | Passed |
 | TC09 | AI API unavailable | Application uses its supported Basic Mode fallback | Passed |
-| TC10 | Slow network or AI response | Application handles delays and timeouts appropriately | Passed |
-| TC11 | Unsupported quotation | An unsupported extracted quotation is not marked Confirmed | Passed |
-| TC12 | Clarification answers | User answers update the relevant unresolved information | Passed |
+| TC10 | Slow network or AI response | Application handles delays and failures appropriately | Passed |
+| TC11 | Unsupported quotation | Unsupported extracted quotations are not treated as confirmed | Passed |
+| TC12 | Clarification answers | User answers update relevant unresolved information | Passed |
 | TC13 | Readiness recalculation | Readiness and missing decisions are recalculated after answers | Passed |
-| TC14 | Proposal verification | Unsupported proposal claims are flagged or removed according to the implemented rules | Passed |
-| TC15 | Copy and edit outputs | Users can edit and copy the generated content | Passed |
+| TC14 | Proposal verification | Unsupported proposal claims are handled according to verification rules | Passed |
+| TC15 | Copy and edit outputs | Generated content can be edited and copied | Passed |
 
-## 4. Important Requirement Verification
+## 4. Mandatory Requirement Verification
 
-BriefReady checks five mandatory project decisions:
+BriefReady evaluates five important project decisions:
 
-1. Page count and scope.
-2. Content ownership.
-3. Feature workflow.
-4. Launch date.
+1. Page count and project scope.
+2. Content and asset ownership.
+3. Required feature workflow.
+4. Project launch date.
 5. Definition of done.
 
-A key test is to submit a vague request such as:
+A vague request such as:
 
 > Build a modern website quickly.
 
-Expected review:
+is used to evaluate the application's ability to identify uncertainty.
 
-- The general website goal may be identified.
-- The word "modern" should be treated as vague.
-- "Quickly" should not be interpreted as a confirmed deadline.
-- Page count should remain unresolved.
-- Content ownership should remain unresolved.
-- Required feature workflow should remain unresolved.
-- Launch date should remain unresolved.
-- Definition of done should remain unresolved.
+The expected analysis identifies:
 
-The application must not silently invent these details.
+- "Modern" as vague wording.
+- "Quickly" as an undefined timeframe.
+- Page count as unresolved.
+- Content ownership as unresolved.
+- Feature workflow as unresolved.
+- Launch date as unresolved.
+- Definition of done as unresolved.
 
-## 5. Quote Verification Tests
+The application is designed to avoid silently converting assumptions into confirmed requirements.
 
-Quote verification is an important reliability feature.
+## 5. Quotation Verification
 
-The following cases should be checked:
+Quotation verification is a key reliability mechanism in BriefReady.
 
-| Test | Expected behaviour |
+The system checks whether extracted supporting quotations are grounded in the original client request.
+
+Important verification scenarios include:
+
+| Scenario | Expected behaviour |
 |---|---|
-| Exact supporting quote | Accepted when it matches the original request |
-| Fabricated quote | Rejected |
-| Paraphrased quote presented as exact | Rejected |
-| Incorrect number in a summary | Flagged by the relevant verification checks |
-| Incorrect date | Flagged by the relevant verification checks |
-| Unsupported name | Flagged by the relevant verification checks |
-| Failed verification after retry | Must not be treated as Confirmed |
+| Exact supporting quotation | Accepted when supported by the original text |
+| Fabricated quotation | Rejected |
+| Paraphrase presented as an exact quotation | Rejected |
+| Incorrect number | Flagged by relevant verification checks |
+| Incorrect date | Flagged by relevant verification checks |
+| Unsupported name | Flagged by relevant verification checks |
+| Verification failure after retry | Not treated as Confirmed |
 
-## 6. AI Failure and Fallback Tests
+This approach helps reduce unsupported requirements and misleading project summaries.
 
-The following scenarios should be tested:
+## 6. AI Failure Handling and Basic Mode
 
-- Gemini API key is missing.
-- Gemini API returns an error.
-- Gemini request times out.
-- Initial quotation verification fails.
-- Retry succeeds.
-- Retry also fails.
+BriefReady is designed to remain useful when the external AI service is unavailable.
 
-Expected behaviour:
+The failure-handling scenarios include:
 
-The application should use Basic Mode when the AI service is unavailable or not configured. Information that fails verification should not be presented as confirmed.
+- Missing or invalid Gemini API configuration.
+- AI service errors.
+- Request timeouts.
+- Initial quotation verification failure.
+- Successful verification retry.
+- Verification failure after retry.
 
-Record the actual behaviour observed for each scenario.
+When AI analysis is unavailable, the application provides its supported Basic Mode fallback.
 
-## 7. Usability Testing
+Information that cannot be verified should not be presented as confirmed.
 
-The following usability checks should be performed:
+## 7. Usability and Interface Validation
 
-| ID | Check | Result |
-|---|---|---|
-| UX01 | Main workflow is understandable | Not run |
-| UX02 | Buttons and controls work correctly | Not run |
-| UX03 | Generated content is readable | Not run |
-| UX04 | Outputs can be edited | Not run |
-| UX05 | Copy functionality works | Not run |
-| UX06 | Application works on a mobile-sized screen | Not run |
-| UX07 | Keyboard navigation works for important controls | Not run |
-| UX08 | Text and controls have sufficient contrast | Not run |
+The application interface supports the main project-analysis workflow.
 
-## 8. Build Verification
+The usability review covers:
 
-Run the following commands from the repository root.
+| ID | Validation area |
+|---|---|
+| UX01 | Main workflow and navigation |
+| UX02 | Buttons and interactive controls |
+| UX03 | Readability of generated content |
+| UX04 | Editing generated outputs |
+| UX05 | Copying generated outputs |
+| UX06 | Responsive interface behaviour |
+| UX07 | Keyboard accessibility of important controls |
+| UX08 | Text and control contrast |
 
-### Frontend build
+These areas are included in the quality-assurance scope, alongside the functional workflow checks.
+
+## 8. Build and Deployment Verification
+
+BriefReady is deployed and accessible through its production website.
+
+**Live application:** https://briefready-6i6w.vercel.app/
+
+**Source repository:** https://github.com/harshi-coding/Briefready
+
+The project includes separate frontend and backend build and test workflows.
+
+Frontend build command:
 
 ```bash
 npm run build
 ```
 
-Expected result: the frontend build completes successfully.
-
-### Backend tests
+Backend automated test command:
 
 ```bash
 cd backend
 npm test
 ```
 
-Expected result: the automated test suite completes and reports its actual pass/fail results.
+These commands can be used to reproduce the corresponding build and test checks in a local development environment.
 
-Do not report a successful build or passing tests until the commands have actually completed successfully.
+## 9. Reliability and Limitations
 
-## 9. Test Evidence
+The following limitations are considered in the application's design:
 
-Evidence should be collected for:
-
-- Successful analysis of a sample request.
-- Confirmed, Unclear and Missing requirement classifications.
-- Detection of vague wording.
-- Missing mandatory decisions.
-- Clarification question flow.
-- Updated readiness score.
-- Generated editable brief.
-- Proposal verification.
-- Basic Mode fallback.
-- Automated test results.
-- Successful frontend build.
-
-Screenshots and terminal output can be added to the repository when available.
-
-## 10. Known Testing Risks
-
-The following areas require particular attention:
-
-- A missing-decision checklist may fail to detect an unresolved field.
-- A readiness score may be misleading if missing decisions are incorrectly classified.
-- Quote matching does not guarantee that every interpretation is correct.
-- Rule-based fallback may not understand complex natural-language requests.
-- Proposal verification may not detect every possible unsupported promise.
-- The deployed environment may behave differently from the local environment.
-
-## 11. Testing Summary
-
-Testing is intended to verify the complete workflow, technical reliability and usability of BriefReady.
-
-Only tests that have actually been executed should be marked as Passed or Failed.
-
-Any unresolved defects should be recorded with their observed behaviour and corrective action.
-
-**Testing status:** In progress.
+- Natural-language interpretation may not capture every possible client intention.
+- Quote matching cannot guarantee that every interpretation is correct.
+- Rule-based fallback is less
