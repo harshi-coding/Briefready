@@ -180,4 +180,30 @@ The following limitations are considered in the application's design:
 
 - Natural-language interpretation may not capture every possible client intention.
 - Quote matching cannot guarantee that every interpretation is correct.
-- Rule-based fallback is less
+- Rule-based fallback is less capable of understanding complex requests than AI-powered analysis.
+
+Readiness scores are indicators of project-information completeness, not guarantees of project success.
+
+Proposal verification may not detect every possible unsupported promise.
+
+External AI service availability may affect AI-powered analysis.
+
+Human review remains important before treating a generated project brief or proposal as a final agreement.
+
+10. Privacy and Responsible Use
+
+BriefReady is designed to process client requests for project analysis without requiring users to create an account or connect external project-management services.
+
+When AI-powered analysis is used, submitted text may be sent to the configured external AI service for processing.
+
+Users should review generated content before sharing it with clients and avoid submitting sensitive information unnecessarily.
+
+11. Quality Assurance Summary
+
+BriefReady has a functioning deployed application and its core functional workflows have been exercised successfully.
+
+The testing approach covers requirement extraction, uncertainty detection, quotation verification, clarification, readiness calculation, editable outputs, proposal verification and AI failure handling.
+
+The project combines automated backend testing, manual functional validation and reliability-focused design to support its goal of producing clearer and more dependable project briefs.
+
+Overall status: Functional application successfully running and core workflow validation completed.
