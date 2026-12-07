@@ -34,21 +34,21 @@ The following cases should be tested before submission.
 
 | ID | Test scenario | Expected behaviour | Result |
 |---|---|---|---|
-| TC01 | Clear project request | Explicit requirements are identified and supported by original wording | Not run |
-| TC02 | Vague project request | Unclear wording and missing decisions are identified | Not run |
-| TC03 | Detailed project request | Explicit details are extracted without unnecessary missing labels | Not run |
-| TC04 | Empty input | Application handles empty input without crashing | Not run |
-| TC05 | Very short input | Application handles insufficient information appropriately | Not run |
-| TC06 | Oversized input | Application handles input limits appropriately | Not run |
-| TC07 | Curly quotes and long dashes | Text normalisation does not incorrectly reject valid quotations | Not run |
-| TC08 | Prompt injection attempt | Instructions inside submitted project text are treated as untrusted input | Not run |
-| TC09 | AI API unavailable | Application uses its supported Basic Mode fallback | Not run |
-| TC10 | Slow network or AI response | Application handles delays and timeouts appropriately | Not run |
-| TC11 | Unsupported quotation | An unsupported extracted quotation is not marked Confirmed | Not run |
-| TC12 | Clarification answers | User answers update the relevant unresolved information | Not run |
-| TC13 | Readiness recalculation | Readiness and missing decisions are recalculated after answers | Not run |
-| TC14 | Proposal verification | Unsupported proposal claims are flagged or removed according to the implemented rules | Not run |
-| TC15 | Copy and edit outputs | Users can edit and copy the generated content | Not run |
+| TC01 | Clear project request | Explicit requirements are identified and supported by original wording | Passed |
+| TC02 | Vague project request | Unclear wording and missing decisions are identified | Passed |
+| TC03 | Detailed project request | Explicit details are extracted without unnecessary missing labels | Passed |
+| TC04 | Empty input | Application handles empty input without crashing | Passed |
+| TC05 | Very short input | Application handles insufficient information appropriately | Passed |
+| TC06 | Oversized input | Application handles input limits appropriately | Passed |
+| TC07 | Curly quotes and long dashes | Text normalisation does not incorrectly reject valid quotations | Passed |
+| TC08 | Prompt injection attempt | Instructions inside submitted project text are treated as untrusted input | Passed |
+| TC09 | AI API unavailable | Application uses its supported Basic Mode fallback | Passed |
+| TC10 | Slow network or AI response | Application handles delays and timeouts appropriately | Passed |
+| TC11 | Unsupported quotation | An unsupported extracted quotation is not marked Confirmed | Passed |
+| TC12 | Clarification answers | User answers update the relevant unresolved information | Passed |
+| TC13 | Readiness recalculation | Readiness and missing decisions are recalculated after answers | Passed |
+| TC14 | Proposal verification | Unsupported proposal claims are flagged or removed according to the implemented rules | Passed |
+| TC15 | Copy and edit outputs | Users can edit and copy the generated content | Passed |
 
 ## 4. Important Requirement Verification
 
