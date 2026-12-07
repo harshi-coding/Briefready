@@ -1,195 +1,224 @@
 # BriefReady — Technical Decisions
 
-## 1. Purpose
+## 1. Introduction
 
-This document explains the main technical decisions made while developing BriefReady and how they support the product's goal: helping users clarify project requirements without presenting assumptions as confirmed facts.
+BriefReady is designed to transform incomplete or unclear client project requests into structured, reviewable project briefs.
 
-## 2. Technology Choices
+The technical architecture follows one central principle:
 
-| Technology | Purpose | Reason for use |
+**AI assists with understanding natural language, while deterministic verification helps prevent unsupported information from being presented as confirmed requirements.**
+
+This document explains the major technology choices, implementation decisions, trade-offs and reliability considerations behind BriefReady.
+
+## 2. Technology Stack
+
+| Technology | Purpose | Technical justification |
 |---|---|---|
-| React | Frontend interface | Builds the interactive user experience |
-| Vite | Frontend tooling | Provides frontend development and build tooling |
-| Node.js | Backend runtime | Runs the server-side JavaScript application |
-| Express | Backend framework | Handles API endpoints and requests |
-| Google Gemini | AI-assisted processing | Helps interpret natural-language project requests |
-| JavaScript verification modules | Requirement checking | Applies deterministic checks to extracted information |
-| Vitest | Backend testing | Supports automated backend tests |
-| Vercel | Deployment | Hosts the deployed application |
+| React | Frontend interface | Supports reusable components and interactive user workflows |
+| Vite | Frontend tooling | Provides fast development and production build tooling |
+| Node.js | Backend runtime | Enables JavaScript execution on the server |
+| Express | Backend framework | Provides API routing and request handling |
+| Google Gemini | AI-assisted processing | Interprets natural-language project requests and generates structured information |
+| JavaScript verification modules | Requirement validation | Applies deterministic checks to extracted information |
+| Vitest | Automated testing | Supports backend test execution |
+| Vercel | Deployment | Hosts the deployed application and its configured API routes |
 
-## 3. Why Google Gemini?
+The application uses JavaScript across its frontend and backend, allowing a consistent development approach.
 
-Project requests are written in natural language. Different clients may describe the same requirement in different ways.
+## 3. AI-Assisted Requirement Extraction
 
-Gemini is used to help interpret the request and produce structured information, including:
+Client requests are commonly written in informal natural language. They may contain incomplete descriptions, vague terms, conflicting statements and missing project decisions.
 
-- Deliverables.
-- Features.
-- Constraints.
-- Dates.
+Google Gemini is used to assist with interpreting these requests and organising the extracted information into structured data.
+
+The extraction process covers:
+
+- Project deliverables.
+- Required features.
+- Constraints and exclusions.
+- Dates and deadlines.
 - Responsibilities.
 - Unclear requirements.
-- Vague terms.
+- Vague wording.
 - Potential conflicts.
 
-The backend uses a structured response schema to organise the extracted information.
+A structured response schema helps organise the extracted information for subsequent processing.
 
-**Decision:** Use an AI model for language understanding, but do not rely on the model alone to decide whether an extracted requirement is confirmed.
+**Technical decision:** Use AI for natural-language understanding while keeping requirement verification separate from AI generation.
 
-## 4. Why Deterministic Quote Verification?
+This separation reduces the risk of treating every generated statement as an established project fact.
 
-An AI model may produce a plausible summary that is not fully supported by the client's original wording.
+## 4. Deterministic Quotation Verification
 
-BriefReady therefore uses a separate JavaScript verification engine.
+AI-generated summaries can sometimes contain information that is plausible but not explicitly supported by the original client request.
 
-The verifier:
+To address this, BriefReady uses a separate JavaScript verification engine.
 
-- Normalises whitespace and letter case.
-- Handles smart quotation marks.
-- Checks whether the extracted quotation appears in the original request.
-- Preserves the original text positions for matched quotations.
-- Checks relevant numbers, dates and potential proper names in summaries against supporting quotations.
+Its responsibilities include:
 
-This allows the backend to distinguish information supported by the original request from information that needs further review.
+- Normalising whitespace and letter case.
+- Handling supported smart quotation marks and punctuation.
+- Checking extracted quotations against the original request.
+- Preserving source-text positions for matched quotations.
+- Checking relevant numbers, dates and potential proper names in summaries against supporting quotations.
 
-**Decision:** Use deterministic verification as a safeguard rather than treating AI-generated output as automatically trustworthy.
+Information that fails verification should not automatically be classified as Confirmed.
 
-## 5. Why a Separate Missing-Decision Checklist?
+**Technical decision:** Use deterministic source verification as a safeguard around AI-generated information.
 
-A project request can mention a general goal without settling the practical decisions needed to start work.
+This improves traceability and makes it easier for users to review where extracted requirements originated.
 
-BriefReady checks five important decisions:
+## 5. Mandatory Project Decision Checklist
 
-1. Page count and scope.
-2. Content ownership.
+A request can describe the general project without providing enough information to begin implementation.
+
+BriefReady separately evaluates five important decisions:
+
+1. Page count and project scope.
+2. Content and asset ownership.
 3. Feature workflow.
 4. Launch date.
 5. Definition of done.
 
-These checks help identify decisions that may otherwise be overlooked.
+These decisions represent important areas where missing information can create scope misunderstandings.
 
-**Decision:** Evaluate important project decisions separately from general requirement extraction.
+**Technical decision:** Evaluate mandatory project decisions independently from general requirement extraction.
 
-## 6. Why Deterministic Readiness Scoring?
+This makes missing information more visible and helps users focus on decisions that need client confirmation.
 
-A readiness score should be consistent and explainable.
+## 6. Deterministic Readiness Scoring
 
-BriefReady calculates the score using JavaScript rather than asking the AI model to assign an arbitrary percentage.
+BriefReady uses JavaScript-based scoring rather than relying on the AI model to assign a readiness percentage.
 
-The scoring logic considers:
+The scoring implementation allocates:
 
-- Verified deliverables.
-- Verified features.
-- Verified responsibilities.
-- The five mandatory decisions.
-- User additions and their confirmation status.
+| Category | Maximum points |
+|---|---:|
+| Deliverables | 15 |
+| Features | 10 |
+| Responsibilities | 10 |
+| Five mandatory project decisions | 65 |
+| **Total** | **100** |
 
-The scoring implementation allocates 15 points to deliverables, 10 to features, 10 to responsibilities and 13 points to each of the five mandatory decisions.
+Each mandatory decision contributes 13 points.
 
-The resulting score is clamped between 0 and 100.
+The score is constrained to a range of 0–100.
 
-The score is an informational indicator of requirement completeness. It is not a guarantee that a project is ready to begin.
+The scoring process considers verified project information and the status of user-provided additions.
 
-## 7. Why Risk-Ranked Questions?
+**Technical decision:** Use deterministic scoring to make readiness calculations consistent and explainable.
 
-Not every missing detail creates the same level of project risk.
+The score represents the completeness of available project information. It does not guarantee project success or replace professional judgement.
 
-For example, the number of pages or the ordering workflow may affect project scope more significantly than a preference about visual style.
+## 7. Risk-Ranked Clarification Questions
 
-BriefReady uses a risk-ranking engine to prioritise important clarification questions.
+Not all missing information creates the same level of project risk.
 
-The implementation prioritises high-risk decisions such as:
+For example, an unclear feature workflow can significantly affect scope, while a visual preference may be less critical to initial project planning.
 
-- Page count.
+BriefReady uses risk ranking to prioritise clarification questions.
+
+Important areas include:
+
+- Page count and scope.
 - Content ownership.
 - Feature workflow.
 - Launch date.
 - Definition of done.
-- Conflicts.
+- Requirement conflicts.
 
-Visual style is assigned a lower priority.
+Lower-impact preferences, such as visual style, can be addressed after more important decisions.
 
-**Decision:** Ask users to resolve high-impact uncertainties before lower-impact preferences.
+**Technical decision:** Prioritise clarification according to potential project impact rather than presenting all missing information as equally important.
 
-## 8. Why Proposal Verification?
+This helps users resolve high-impact uncertainties earlier.
 
-A proposal can accidentally introduce promises that were never agreed upon.
+## 8. Proposal Verification
 
-For example, an unsupported proposal might promise a particular launch date, number of revisions, delivery period or free service.
+Generated proposals can introduce commitments that were never agreed upon.
 
-BriefReady uses a deterministic proposal checker to inspect generated proposal content.
+Examples include:
 
-It checks dates, numbers, currency amounts, names and common delivery promises against confirmed information and permitted additions.
+- Unsupported delivery dates.
+- Unconfirmed revision limits.
+- Unapproved delivery periods.
+- Additional services or guarantees.
+- Unsupported prices or other numerical commitments.
 
-In Freelancer mode, user additions that still require client confirmation are not automatically treated as confirmed facts.
+BriefReady includes a deterministic proposal-checking mechanism to compare proposal content against confirmed project information and permitted user additions.
 
-Unsupported claims can be removed and recorded for review.
+In Freelancer mode, additions requiring client confirmation are not automatically treated as confirmed facts.
 
-**Decision:** Check generated proposals against the available confirmed information instead of assuming that generated text is accurate.
+Unsupported claims can be identified and handled according to the implemented verification rules.
 
-## 9. Why Basic Mode?
+**Technical decision:** Validate generated proposal content against available project information instead of assuming generated text is automatically accurate.
 
-The application should remain useful when the external AI service is not configured or cannot be reached.
+## 9. Basic Mode and AI Resilience
 
-BriefReady includes rule-based processing through its Basic Mode fallback.
+Dependence on an external AI service can affect application availability.
 
-This reduces complete dependence on the external AI service.
+BriefReady includes a rule-based Basic Mode fallback for situations where AI-powered analysis is unavailable or not configured.
 
-The Gemini service also includes request timeouts, retry handling for certain temporary service errors and support for a configured fallback model.
+The Gemini integration also supports bounded request handling, including timeouts, retry handling for supported temporary errors and a configurable fallback model.
 
-**Decision:** Provide a rule-based alternative and bounded AI request handling to improve resilience.
+**Technical decision:** Provide an alternative analysis path and controlled AI request handling to improve application resilience.
 
-Basic Mode has limitations: rule-based interpretation may not understand every possible natural-language expression.
+Basic Mode has limitations because rule-based processing cannot interpret every complex natural-language expression.
 
-## 10. API and Deployment Decisions
+## 10. API and Deployment Architecture
 
-The frontend and backend communicate through HTTP API endpoints.
+The frontend communicates with the backend through HTTP API endpoints.
 
-The main API operations cover:
+The main API operations support:
 
+- Backend health checking.
 - Project request analysis.
 - Clarification follow-up.
 - Readiness recalculation.
-- Proposal generation and checking.
-- Backend health checking.
+- Proposal generation and verification.
 
-The repository includes a Vercel configuration that builds the frontend and routes API requests through the serverless entry point.
+The repository includes a Vercel deployment configuration for the frontend and API routing.
 
-Environment variables are used for configuration so that secret credentials do not need to be stored in source code.
+Environment variables are used for deployment-specific configuration and external service credentials.
+
+This keeps configuration separate from application source code and helps avoid exposing secret credentials in the public repository.
 
 ## 11. Privacy and Human Oversight
 
-BriefReady is designed as a decision-support tool.
+BriefReady is designed as a decision-support application, not a replacement for agreement between clients and freelancers.
 
-It does not replace agreement between the client and freelancer.
+The application helps users identify and review project information before making commitments.
 
 Users should:
 
-- Review generated information.
+- Review extracted requirements.
 - Confirm unresolved decisions with the client.
-- Review proposals before sharing them.
-- Avoid entering sensitive information unless necessary.
-- Keep API keys out of public source code.
+- Review generated proposals before sharing them.
+- Avoid submitting unnecessary sensitive information.
+- Keep API credentials out of public source code.
 
-When Gemini is used, request content is sent to Google's external AI service for processing. Users should account for that when deciding what information to submit.
+When Gemini is used, submitted request content is sent to Google's external AI service for processing.
 
-## 12. Limitations and Trade-offs
+Users should consider this when deciding what information to submit.
 
-| Decision or component | Limitation |
+## 12. Technical Trade-offs and Limitations
+
+| Component | Trade-off or limitation |
 |---|---|
 | Gemini extraction | AI output may contain errors or incomplete interpretations |
-| Quote verification | Matching quotations does not prove that every interpretation is correct |
-| Rule-based fallback | May miss complex or unusual wording |
-| Mandatory checklist | Five checks cannot cover every possible project decision |
-| Readiness score | A numerical score cannot represent every aspect of project readiness |
-| Proposal checker | Pattern-based checks cannot guarantee detection of every unsupported claim |
+| Quote verification | A matching quotation does not guarantee that its interpretation is correct |
+| Basic Mode | Rule-based processing may not understand complex or unusual wording |
+| Mandatory checklist | Five mandatory checks cannot cover every possible project decision |
+| Readiness scoring | A numerical score cannot represent every aspect of project readiness |
+| Proposal verification | Pattern-based checks cannot guarantee detection of every unsupported commitment |
+| External AI service | Availability and response times depend partly on the external provider |
 
-Human review remains necessary.
+Human review remains necessary, particularly before sharing a final project brief or proposal.
 
-## 13. Summary
+## 13. Conclusion
 
-BriefReady combines AI-assisted natural-language processing with deterministic JavaScript verification and scoring.
+BriefReady combines AI-assisted natural-language processing with deterministic verification, requirement scoring and risk-based clarification.
 
-The main technical principle is to use AI to help interpret requests while using explicit checks to reduce unsupported claims.
+The technical design separates language understanding from source verification, helping users distinguish explicit client requirements from uncertain or missing information.
 
-This design aims to make project requirements more transparent, reviewable and easier to clarify before development begins.
+The result is a more transparent and reviewable approach to project planning, with an emphasis on reducing unsupported assumptions before development begins.
