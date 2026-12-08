@@ -1,260 +1,77 @@
 # BriefReady
 
-**Turn unclear client requests into clear, reviewable project briefs.**
+Turn unclear client requests into clear, reviewable project briefs.
 
-[![Live Demo](https://img.shields.io/badge/Live-Demo-blue)](https://briefready-6i6w.vercel.app/)
+**Live Website:** https://briefready-6i6w.vercel.app/
+**Source Code:** https://github.com/harshi-coding/Briefready
 
 BriefReady helps freelancers and small teams clarify project requirements before work begins. It analyses a client's project request, separates confirmed information from unclear wording and missing decisions, and helps prepare a brief and questions for the client.
 
-**Live Website:** https://briefready-6i6w.vercel.app/  
-**Source Code:** https://github.com/harshi-coding/Briefready
-
----
+Built by Team BYTE BOSS for CodeAstra India 2026, Round 2 (The Build).
 
 ## 1. Problem
 
 Freelancers and small teams often receive project requests through chats or emails. These requests may leave important details unspecified, such as:
 
-- Number of pages or screens.
-- Required features and workflows.
-- Who is responsible for providing content and assets.
-- Deadlines and launch dates.
-- What counts as a completed project.
+- Number of pages or screens
+- Required features and workflows
+- Who is responsible for providing content and assets
+- Deadlines and launch dates
+- What counts as a completed project
 
 Making assumptions about these details can lead to misunderstandings, scope changes and disagreements between clients and developers.
 
 ## 2. Solution
 
-BriefReady turns a pasted client request into a structured project review.
+BriefReady turns a pasted client request into a structured project review. Instead of silently filling in missing information, it helps users identify what the client actually stated and what still needs clarification.
 
-Instead of silently filling in missing information, it helps users identify what the client actually stated and what still needs clarification.
+Core rule: an assumption is never shown as a fact. Every Confirmed item carries an exact quote, and code checks that the quote exists in the request.
 
 ## 3. Main Features
 
-- **Requirement analysis:** Extracts project requirements from the original request.
-- **Quote verification:** Checks supporting quotations against the original request before treating extracted items as confirmed.
-- **Three requirement statuses:** Separates Confirmed, Unclear and Missing information.
-- **Vague-term detection:** Highlights expressions such as "modern", "simple" and "ASAP".
-- **Missing-decision checklist:** Checks important decisions, including page count, content ownership, feature workflow, launch date and definition of done.
-- **Readiness score:** Provides a deterministic indication of how complete the request is.
-- **Risk-ranked questions:** Prioritises clarification questions for the client.
-- **Editable project brief:** Helps users prepare a structured brief without treating unresolved details as confirmed facts.
-- **Proposal generation:** Generates proposal drafts and checks them for unsupported claims.
-- **Basic Mode:** Provides rule-based analysis when Gemini is unavailable or not configured.
-- **Role selection:** Supports Freelancer and Client perspectives.
+- **Requirement analysis:** extracts deliverables, features, constraints, dates and responsibilities from the original request.
+- **Quote verification:** checks every supporting quotation against the original request before an item can be Confirmed.
+- **Three requirement statuses:** separates Confirmed, Unclear and Missing information.
+- **Vague-term detection:** shows expressions such as "modern", "simple" and "ASAP" in context and never replaces them with a guess.
+- **Missing-decision checklist:** checks page count, content ownership, feature workflow, launch date and definition of done.
+- **Readiness score:** two values, "Confirmed by client" and "Answered, awaiting client confirmation", so freelancer answers are never counted as client-confirmed.
+- **Risk-ranked questions:** prioritises clarification questions, with tap-to-answer options, "Write your own answer" and one follow-up round.
+- **Added by user section:** answers and edits are kept separate from the client's original words.
+- **Conflict warning:** flags statements that may contradict each other.
+- **Editable project brief and checklist:** quote-backed rows, with unresolved details marked "To be confirmed".
+- **Proposal generation:** builds proposal drafts (Formal SOW, Client Email, Executive Brief) from verified items and fixed wording, then checks them for unsupported dates, numbers and promises.
+- **Basic Mode:** rule-based analysis when Gemini is unavailable or not configured, with a visible banner.
+- **Role selection:** Freelancer and Client views change wording only; quotes and verification stay the same.
 
 ## 4. How It Works
 
-1. The user pastes the client's original project request.
+1. The user pastes the client's original project request (up to 4000 characters) or loads the built-in example.
 2. BriefReady analyses the request.
 3. Extracted requirements are checked against the original wording.
-4. The review identifies confirmed requirements, unclear wording and missing decisions.
+4. The review shows confirmed requirements, unclear wording and missing decisions.
 5. The user can answer clarification questions and add information.
-6. BriefReady prepares an editable project brief and related outputs.
-7. The user reviews and copies the information for further communication with the client.
+6. BriefReady prepares an editable project brief, checklist, questions and proposal.
+7. The user reviews and copies the outputs to send to the client.
 
 The original request remains the reference for checking extracted information. User-provided additions are kept separate from information confirmed by the original request.
 
 ## 5. Technology Stack
 
 | Area | Technology |
-|---|---|
+| --- | --- |
 | Frontend | React 19 |
 | Frontend tooling | Vite 6 |
 | Styling | Tailwind CSS 4 |
 | Backend | Node.js and Express 4 |
-| AI integration | Google Gemini through `@google/genai` |
+| AI integration | Google Gemini through @google/genai |
 | Verification and business rules | JavaScript |
 | Backend testing framework | Vitest |
-| Deployment | Vercel |
+| Deployment | Vercel (frontend) and Render (backend) |
 
 ## 6. Technical Architecture
 
 BriefReady uses a frontend and backend architecture.
 
-### Frontend
+**Frontend.** The React application provides the interface for entering project requests, reviewing the analysis, answering clarification questions and editing generated outputs. It never holds the AI key.
 
-The React application provides the user interface for entering project requests, reviewing analysis, answering clarification questions and editing generated outputs.
-
-### Backend
-
-The Express backend handles analysis, verification, scoring, clarification and proposal-related requests.
-
-Important backend modules include:
-
-- `engine/verifier.js` — checks extracted quotations against the original request and validates relevant details in summaries.
-- `engine/checklist.js` — evaluates five mandatory project decisions.
-- `engine/scoring.js` — calculates readiness scores and ranks questions by risk.
-- `engine/proposalChecker.js` — checks proposal drafts and removes unsupported claims.
-- `engine/basicFallback.js` — provides rule-based analysis without relying on the AI service.
-- `services/llmService.js` — handles Google Gemini integration.
-
-### API Endpoints
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/health` | Checks backend availability and AI configuration |
-| `POST /api/analyze` | Analyses the original project request |
-| `POST /api/clarify/followup` | Evaluates clarification answers |
-| `POST /api/recalculate` | Recalculates missing decisions and readiness score |
-| `POST /api/proposal` | Generates and checks a proposal draft |
-
-## 7. Quote Verification and AI Fallback
-
-BriefReady uses AI-assisted extraction together with deterministic JavaScript verification.
-
-The analysis process includes:
-
-1. **AI extraction:** Gemini analyses the request and returns structured information.
-2. **Quote verification:** The backend checks whether the supporting quotation exists in the original request.
-3. **Grounding checks:** Relevant numbers, dates and names in the summary are checked against the supporting quotation.
-4. **Retry:** Failed quotation checks can be retried once through Gemini.
-5. **Needs review:** Items that still fail verification are not treated as Confirmed.
-6. **Basic Mode:** If Gemini is not configured or fails, the backend uses rule-based analysis.
-
-This approach is designed to reduce unsupported assumptions and keep unresolved requirements visible to the user.
-
-## 8. Run Locally
-
-### Prerequisites
-
-- Node.js
-- npm
-- A Google Gemini API key (optional; Basic Mode can be used without one)
-
-### Start the backend
-
-```bash
-cd backend
-npm install
-```
-
-Create a `.env` file using `.env.example` as a reference.
-
-```env
-PORT=5000
-GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=your_model_here
-GEMINI_FALLBACK_MODEL=your_optional_fallback_model_here
-FRONTEND_URL=http://localhost:5173
-```
-
-Add your own Gemini credentials if you want AI-powered analysis. Do not commit your actual `.env` file or API key.
-
-Start the backend:
-
-```bash
-npm start
-```
-
-The backend runs at:
-
-```text
-http://localhost:5000
-```
-
-### Start the frontend
-
-Open a second terminal:
-
-```bash
-cd frontend
-npm install
-```
-
-Create a `.env` file using the frontend `.env.example`:
-
-```env
-VITE_API_URL=http://localhost:5000
-```
-
-Start the frontend:
-
-```bash
-npm run dev
-```
-
-Open the local Vite URL shown in your terminal, normally:
-
-```text
-http://localhost:5173
-```
-
-## 9. Testing
-
-The backend uses Vitest.
-
-Run the backend tests:
-
-```bash
-cd backend
-npm install
-npm test
-```
-
-Build the frontend from the repository root:
-
-```bash
-npm run build
-```
-
-Test results, tested scenarios and known issues should be recorded in [`docs/TESTING.md`](docs/TESTING.md).
-
-## 10. Deployment
-
-The project includes a Vercel configuration for unified deployment.
-
-The configuration:
-
-- Builds the frontend using `npm run build`.
-- Uses `frontend/dist` as the output directory.
-- Routes `/api/*` requests to the backend serverless entry point at `api/index.js`.
-
-The Gemini environment variables can be configured in the Vercel project settings. Keep secret API keys out of source control.
-
-## 11. Privacy and Responsible Design
-
-BriefReady is designed to support human review rather than make project decisions on behalf of users.
-
-- Users provide the project request they want analysed.
-- The backend does not intentionally persist submitted request text.
-- When Gemini is configured, request information is sent to the external AI service for analysis.
-- API credentials should be stored in environment variables, not committed to the repository.
-- Unclear or missing requirements remain visible for human clarification.
-- AI-generated content should be reviewed before it is shared with a client.
-
-See [`docs/PRIVACY_AND_RESPONSIBLE_DESIGN.md`](docs/PRIVACY_AND_RESPONSIBLE_DESIGN.md) for further details.
-
-## 12. External Services and AI Disclosure
-
-The project uses Google Gemini through the Google GenAI SDK for AI-assisted analysis and generation.
-
-Other significant libraries and tools are listed in the Technology Stack section and the project's package files.
-
-**AI assistance and reused material disclosure:** Complete this section with the actual AI tools, coding assistants, templates, boilerplate and externally sourced components used by the team during development. Do not claim that all code was written manually if AI assistance was used.
-
-## 13. Team Contributions
-
-Team member names, responsibilities and individual contributions should be documented in [`docs/CONTRIBUTIONS.md`](docs/CONTRIBUTIONS.md).
-
-Only include contributions that each person can accurately explain and demonstrate.
-
-## 14. Known Limitations
-
-- AI-generated analysis and proposals may require human review.
-- Rule-based fallback analysis may not understand every possible way of expressing a requirement.
-- The quality of the output depends partly on the clarity and completeness of the original request.
-- The system's automated checks cannot replace direct agreement between a client and a project builder.
-
-## 15. Future Improvements
-
-Potential future work includes:
-
-- Broader testing with real-world project requests.
-- Improved coverage of different project types and requirement wording.
-- Further accessibility and mobile usability improvements.
-- Additional reliability checks for AI-generated outputs.
-
----
-
-**BriefReady — Clarify first. Build with confidence.**
+**Backend.** The Express backend handles analysis, verification,
